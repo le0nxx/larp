@@ -43,6 +43,12 @@ Install the cross-compile and Proton runtime dependencies with your package mana
 
 Install **Proton - Experimental** through Steam (or set `PROTONPATH=/path/to/proton`). On X11/Wayland multi-GPU systems (e.g., Intel/AMD iGPU + discrete NVIDIA), ensure Vulkan ICDs are installed for your discrete GPU.
 
+**A graphical session is required.** `linux/setup.sh` and `linux/run.sh` start Proton through `umu-run`, and `umu-run` needs the session's display. From a shell that has no `DISPLAY` or `WAYLAND_DISPLAY` (SSH, a tmux session started by systemd, a scheduled job) the prefix is brought up normally but the command then hangs on `C:\windows\system32\steam.exe cmd /c exit 0` and never returns; it looks like a dead lock, not an error. Pass the session's display explicitly, for example:
+
+```bash
+DISPLAY=:0 WAYLAND_DISPLAY=wayland-1 ./linux/setup.sh
+```
+
 ---
 
 ## Quickstart
@@ -134,6 +140,7 @@ Set `LARP_LINUX_INHIBIT_IDLE=0` (environment or `linux.env`) to turn this off.
 
 ## Troubleshooting
 
+- **A 1080p picture looks soft on a 1440p or 4K desktop.** With `LARP_DISPLAY_MODE=borderless` the window covers the whole desktop while the swap chain keeps the size from `settings.ini`, so a 1920x1080 picture is stretched to the desktop (`play.log`: `swap chain: presenting to a window width=1920 height=1080`, window 3840x2160). That is the intended behaviour rather than a scaling bug: switch the desktop to the same mode (`xrandr --output <output> --mode 1920x1080`) if pixel-exact output is wanted, or raise `resolution` and let the upscaler handle the rest.
 - **NVIDIA clothing stretches into flickering spikes.** Try prefixing your usual `./linux/run.sh` command with `VKD3D_DISABLE_EXTENSIONS=VK_NV_raw_access_chains` for one run. If you already disable other extensions, keep those entries and add `VK_NV_raw_access_chains` to the list. On an RTX 5090 with `v1.3.1-linux-rc.3`, the spikes returned when the extension was re-enabled and disappeared again when disabled. [Same-scene comparisons in #4615](https://github.com/larpcity/larp/issues/4615#issuecomment-7580666968)
 - **NVIDIA hang when changing graphics settings with MVFG 2x**. If the game hangs when you change global illumination in the world, start a fresh run with `LARP_FRAME_GENERATION=off` before your usual `./linux/run.sh` command. On v1.3.0-linux, an RTX 3060 12 GB using GE-Proton 11-16 kept rendering after lowering global illumination, both on its own and after lowering sun shadows. [Reporter’s two retests](https://github.com/larpcity/larp/issues/4761#issuecomment-7562090225)
 - **Host ray tracing disabled / shader compile errors**: run `./linux/setup.sh` to install the native Microsoft `d3dcompiler_47.dll`. Wine's builtin may fail on `RWByteAddressBuffer::Load4`; the old 2013 Microsoft DLL can instead fail with `X3506: unrecognized compiler target 'cs_5_1'` or `vs_5_1`. Setup recognizes that exact old version and upgrades it to Windows SDK 10.0.28000.2705, saving the original as `d3dcompiler_47.dll.old-2013`. Other native DLL versions are left untouched. Check `play.log` for `host ray tracing: on` after starting the game; DLL presence alone does not confirm shader compilation.
